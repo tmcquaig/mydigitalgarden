@@ -93,7 +93,10 @@ function getAnchorAttributes(filePath, linkTitle) {
 
 const tagRegex = /(^|\s|\>)(#[^\s!@#$%^&*()=+\.,\[{\]};:'"?><]+)(?!([^<]*>))/g;
 
-module.exports = function (eleventyConfig) {
+module.exports = async function (eleventyConfig) {
+  // ESM import: the CJS build of markdown-it-mathjax3 5.x loads MathJax via
+  // deasync + import(), which deadlocks inside Eleventy 3's ESM config loader.
+  const { default: mathjax3 } = await import("markdown-it-mathjax3");
   eleventyConfig.setLiquidOptions({
     dynamicPartials: true,
   });
@@ -112,7 +115,7 @@ module.exports = function (eleventyConfig) {
         return '<a class="tag" onclick="toggleTagSearch(this)">';
       };
     })
-    .use(require("markdown-it-mathjax3"), {
+    .use(mathjax3, {
       tex: {
         inlineMath: [["$", "$"]],
       },
