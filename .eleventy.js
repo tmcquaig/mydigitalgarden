@@ -6,7 +6,6 @@ const faviconsPlugin = require("eleventy-plugin-gen-favicons");
 const tocPlugin = require("eleventy-plugin-nesting-toc");
 const { parse } = require("node-html-parser");
 const htmlMinifier = require("html-minifier-terser");
-const pluginRss = require("@11ty/eleventy-plugin-rss");
 
 const { headerToId, namedHeadingsFilter } = require("./src/helpers/utils");
 const {
@@ -14,8 +13,7 @@ const {
   userEleventySetup,
 } = require("./src/helpers/userSetup");
 
-const Image = require("@11ty/eleventy-img");
-function transformImage(src, cls, alt, sizes, widths = ["500", "700", "auto"]) {
+function transformImage(Image, src, cls, alt, sizes, widths = ["500", "700", "auto"]) {
   let options = {
     widths: widths,
     formats: ["webp", "jpeg"],
@@ -23,10 +21,7 @@ function transformImage(src, cls, alt, sizes, widths = ["500", "700", "auto"]) {
     urlPath: "/img/optimized",
   };
 
-  // generate images, while this is async we don’t wait
-  Image(src, options);
-  let metadata = Image.statsSync(src, options);
-  return metadata;
+  return Image(src, options);
 }
 
 function getAnchorLink(filePath, linkTitle) {
@@ -97,6 +92,9 @@ module.exports = async function (eleventyConfig) {
   // ESM import: the CJS build of markdown-it-mathjax3 5.x loads MathJax via
   // deasync + import(), which deadlocks inside Eleventy 3's ESM config loader.
   const { default: mathjax3 } = await import("markdown-it-mathjax3");
+  // ESM-only packages
+  const { default: Image } = await import("@11ty/eleventy-img");
+  const { default: pluginRss } = await import("@11ty/eleventy-plugin-rss");
   eleventyConfig.setLiquidOptions({
     dynamicPartials: true,
   });
@@ -447,7 +445,7 @@ module.exports = async function (eleventyConfig) {
   }
 
 
-  eleventyConfig.addTransform("picture", function (str) {
+  eleventyConfig.addTransform("picture", async function (str) {
     if(process.env.USE_FULL_RESOLUTION_IMAGES === "true"){
       return str;
     }
@@ -460,7 +458,8 @@ module.exports = async function (eleventyConfig) {
         const width = imageTag.getAttribute("width") || '';
 
         try {
-          const meta = transformImage(
+          const meta = await transformImage(
+            Image,
             "./src/site" + decodeURI(imageTag.getAttribute("src")),
             cls.toString(),
             alt,
